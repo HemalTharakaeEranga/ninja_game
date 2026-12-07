@@ -108,10 +108,10 @@ python tools/extract_assets.py
 
 ## How to Activate GitHub Pages (`github.io`)
 
-1. Push the repository to `https://github.com/HemalTharakaeEranga/ninja_game.git` (`main` branch).
+1. Every push to `main` automatically runs [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml), executes the Python test suite, and publishes a clean static web bundle to the **`gh-pages`** branch (compatible with SHA-256 Git repositories).
 2. On GitHub, open **Settings → Pages**.
-3. Under **Build and deployment → Source**, select **GitHub Actions** (recommended — uses `.github/workflows/deploy-pages.yml` automatically on every push to `main`), *or* select **Deploy from a branch (`main` / `/ (root)`)**.
-4. Wait ~1 minute for the **Test & Deploy to GitHub Pages** workflow to turn green, then play live at:
+3. Under **Build and deployment → Source**, choose **Deploy from a branch**, select branch **`gh-pages`** and folder **`/ (root)`**, and click **Save**.
+4. Your game will be live at:
    **`https://hemaltharakaeranga.github.io/ninja_game/`**
 
 ---
