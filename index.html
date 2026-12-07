@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!--
+  Copyright 2026 HemalTharakaeEranga
+  SPDX-License-Identifier: Apache-2.0
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none';"
+  />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Shadow Blade: 3D Ninja Action &amp; Stealth</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+
+  <!-- Subresource Integrity (SRI) verified CDN dependencies -->
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+    integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu"
+    crossorigin="anonymous"
+  ></script>
+  <script
+    src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"
+    integrity="sha384-i3R37b3tF+HWudsUf1VSEOY2YxwSNMqY8DQa9Z0O3xh+NkJ9o+yjcGyIi5huj+nB"
+    crossorigin="anonymous"
+  ></script>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Shadow Blade 3D Game Viewport"></canvas>
+
+  <!-- Boot / Python WASM Loading Splash Overlay -->
+  <div id="boot-overlay" class="boot-overlay">
+    <div class="boot-card">
+      <div class="boot-tag">APACHE-2.0 • PYTHON + THREE.JS 3D</div>
+      <h1 class="boot-title">SHADOW BLADE</h1>
+      <p class="boot-subtitle">3D NINJA ACTION &amp; STEALTH</p>
+      <div class="boot-track">
+        <div id="boot-fill" class="boot-fill"></div>
+      </div>
+      <div id="boot-status" class="boot-status">Initializing Python WebAssembly Shinobi Engine...</div>
+    </div>
+  </div>
+
+  <!-- Top HUD -->
+  <header id="hud-top">
+    <div class="panel hud-vitals">
+      <div class="bar-row">
+        <div class="bar-label">HEALTH</div>
+        <div class="bar-track"><div id="hp-fill" class="bar-fill hp-fill"></div></div>
+        <div id="hp-text" class="bar-num">100</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">SHADOW</div>
+        <div class="bar-track"><div id="shadow-fill" class="bar-fill shadow-fill"></div></div>
+        <div id="shadow-text" class="bar-num">100</div>
+      </div>
+      <div class="ammo-row">
+        <span class="bar-label">STARS</span>
+        <div id="ammo-pips" class="ammo-pips" aria-label="Iron Star Ammo"></div>
+        <span id="score-badge" class="score-badge">SCORE: 0</span>
+      </div>
+      <div id="stealth-badge" class="stealth-badge">EXPOSED — FIND DARK SHADOWS</div>
+    </div>
+
+    <div class="panel hud-mission">
+      <div class="engine-row">
+        <span id="engine-pill" class="engine-pill">🐍 LOADING PYTHON WASM...</span>
+      </div>
+      <div id="mission-title" class="mission-title">MISSION 02: CASTLE INTRUSION</div>
+      <div id="mission-obj" class="mission-obj">
+        Hide in upper rafters [C] • Grapple [E] • Defeat Rival Ninjas &amp; Rogue Clan Leader
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-audio" class="btn" type="button" title="Toggle Sound Effects [V]">🔊 SFX</button>
+      <label class="btn" title="Load a custom validated character sprite sheet">
+        📂 Custom Sheet
+        <input id="sheet-input" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" />
+      </label>
+      <button id="btn-missions" class="btn" type="button">🗺️ Missions [M]</button>
+    </div>
+  </header>
+
+  <!-- Boss Health Bar -->
+  <section id="boss-hud" class="boss-hud hidden" aria-live="polite">
+    <div id="boss-name" class="boss-name">FINAL BOSS: THE ROGUE CLAN LEADER</div>
+    <div class="boss-track"><div id="boss-fill" class="boss-fill"></div></div>
+  </section>
+
+  <!-- Center Banner Notification -->
+  <div id="banner" class="banner" role="status" aria-live="polite">SHADOW MELD ACTIVATED</div>
+
+  <!-- Bottom Controls Legend -->
+  <footer id="controls-bar" class="panel controls-bar">
+    <div class="key-hint"><span>A / D</span>Move</div>
+    <div class="key-hint"><span>W / Space</span>Double Jump</div>
+    <div class="key-hint"><span>E</span>Grapple Rafter</div>
+    <div class="key-hint"><span>C / Shift</span>Shadow Hidden</div>
+    <div class="key-hint"><span>J / Click</span>Katana Slash (3x Ambush)</div>
+    <div class="key-hint"><span>K / R-Click</span>Iron Star</div>
+    <div class="key-hint"><span>L</span>Blade Parry</div>
+  </footer>
+
+  <!-- Choose Mission Modal -->
+  <div id="mission-modal" class="mission-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+    <div class="modal-header">
+      <h1 id="modal-heading">Choose Mission</h1>
+      <p id="high-score-label" class="high-score-label">HIGH SCORE: 0</p>
+    </div>
+    <div id="mission-grid" class="mission-grid"></div>
+    <div class="modal-actions">
+      <button id="btn-close-modal" class="btn btn-gold" type="button">Resume Current Mission [Esc]</button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
