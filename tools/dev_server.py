@@ -22,6 +22,7 @@ CSP_POLICY = (
     "script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
     "style-src 'self'; "
     "img-src 'self' data: blob:; "
+    "media-src 'self'; "
     "connect-src 'self' https://cdn.jsdelivr.net; "
     "worker-src 'self' blob:; "
     "object-src 'none'; "
@@ -47,6 +48,7 @@ class SecureStaticHandler(SimpleHTTPRequestHandler):
         ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg",
         ".svg": "image/svg+xml",
+        ".mp4": "video/mp4",
     }
 
     def __init__(self, *args, **kwargs):

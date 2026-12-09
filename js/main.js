@@ -1,8 +1,8 @@
 // Copyright 2026 HemalTharakaeEranga
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Main Application Entry Point — coordinates Python WASM Engine, Three.js Renderer,
- * Web Audio SFX, Secure File Upload Validation, and HUD/Modal DOM state.
+ * Main Application Entry Point — coordinates Python WASM Engine v2.0, Pure 3D Skeletal
+ * Renderer, Web Audio SFX, Mission Briefing Video, Victory Progression & HUD state.
  */
 
 import { ShinobiAudio } from './audio.js';
@@ -13,7 +13,6 @@ import {
   isSafeRelativeAssetPath,
   safeLoadSave,
   safeWriteSave,
-  validateAndDecodeImageUpload,
 } from './security.js';
 
 const dom = {
@@ -40,8 +39,22 @@ const dom = {
   highScoreLabel: document.getElementById('high-score-label'),
   btnMissions: document.getElementById('btn-missions'),
   btnCloseModal: document.getElementById('btn-close-modal'),
+  btnUnlockAll: document.getElementById('btn-unlock-all'),
   btnAudio: document.getElementById('btn-audio'),
-  sheetInput: document.getElementById('sheet-input'),
+  btnBriefing: document.getElementById('btn-briefing'),
+  briefingModal: document.getElementById('briefing-modal'),
+  briefingVideo: document.getElementById('briefing-video'),
+  btnCloseBriefing: document.getElementById('btn-close-briefing'),
+  victoryModal: document.getElementById('victory-modal'),
+  victoryHeading: document.getElementById('victory-heading'),
+  victoryRank: document.getElementById('victory-rank'),
+  statScore: document.getElementById('stat-score'),
+  statStealth: document.getElementById('stat-stealth'),
+  statParry: document.getElementById('stat-parry'),
+  statTime: document.getElementById('stat-time'),
+  btnNextMission: document.getElementById('btn-next-mission'),
+  btnReplayMission: document.getElementById('btn-replay-mission'),
+  btnVictoryMissions: document.getElementById('btn-victory-missions'),
 };
 
 const audio = new ShinobiAudio();
@@ -49,11 +62,15 @@ const renderer3d = new ShinobiRenderer3D(dom.canvas);
 const engine = new PythonEngineBridge();
 
 let missionCatalog = [];
-let activeMissionId = 1;
-let modalOpen = false;
+let activeMissionId = 0;
+let pendingNextMissionId = null;
+let missionModalOpen = false;
+let briefingOpen = false;
+let victoryOpen = false;
+let hitstopTimer = 0;
 let bannerTimer = null;
 
-// Pre-build 5 ammo pip elements once (zero runtime DOM churn)
+// Pre-build 5 ammo pip elements once
 const pipNodes = [];
 for (let i = 0; i < 5; i += 1) {
   const pip = createEl('span', 'ammo-pip filled');
@@ -61,10 +78,11 @@ for (let i = 0; i < 5; i += 1) {
   pipNodes.push(pip);
 }
 
-// Per-frame discrete action queue + held movement state
 const heldKeys = new Set();
 const queuedActions = {
   jump: false,
+  drop: false,
+  dodge: false,
   shadow: false,
   slash: false,
   shuriken: false,
@@ -72,13 +90,17 @@ const queuedActions = {
   grapple: false,
 };
 
+function isPaused() {
+  return missionModalOpen || briefingOpen || victoryOpen;
+}
+
 function showBanner(text) {
   dom.banner.textContent = String(text || '');
   dom.banner.classList.add('visible');
   if (bannerTimer) clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => {
     dom.banner.classList.remove('visible');
-  }, 1850);
+  }, 1900);
 }
 
 function renderMissionModal(statuses = null) {
@@ -100,8 +122,7 @@ function renderMissionModal(statuses = null) {
       img.loading = 'lazy';
       artWrap.appendChild(img);
     }
-    const pill = createEl('div', `status-pill ${stLower}`, m.status);
-    artWrap.appendChild(pill);
+    artWrap.appendChild(createEl('div', `status-pill ${stLower}`, m.status));
     card.appendChild(artWrap);
 
     const body = createEl('div', 'card-body');
@@ -120,7 +141,7 @@ function renderMissionModal(statuses = null) {
 
     if (!isLocked) {
       btn.addEventListener('click', () => {
-        setModalOpen(false);
+        setMissionModalOpen(false);
         switchMission(m.id);
       });
     }
@@ -130,9 +151,11 @@ function renderMissionModal(statuses = null) {
   });
 }
 
-function setModalOpen(nextOpen) {
-  modalOpen = Boolean(nextOpen);
-  if (modalOpen) {
+function setMissionModalOpen(nextOpen) {
+  missionModalOpen = Boolean(nextOpen);
+  if (missionModalOpen) {
+    setBriefingOpen(false);
+    setVictoryOpen(false);
     renderMissionModal();
     dom.missionModal.classList.remove('hidden');
   } else {
@@ -140,7 +163,48 @@ function setModalOpen(nextOpen) {
   }
 }
 
+function setBriefingOpen(nextOpen) {
+  briefingOpen = Boolean(nextOpen);
+  if (briefingOpen) {
+    missionModalOpen = false;
+    dom.missionModal.classList.add('hidden');
+    dom.briefingModal.classList.remove('hidden');
+    dom.briefingVideo.currentTime = 0;
+    dom.briefingVideo.play().catch(() => {});
+  } else {
+    dom.briefingVideo.pause();
+    dom.briefingModal.classList.add('hidden');
+  }
+}
+
+function setVictoryOpen(nextOpen, summary = null) {
+  victoryOpen = Boolean(nextOpen);
+  if (victoryOpen && summary) {
+    pendingNextMissionId = summary.nextMissionId;
+    dom.victoryHeading.textContent = `${summary.missionCode}: ${summary.missionName} CLEARED`;
+    dom.victoryRank.textContent = summary.rank || 'A';
+    dom.statScore.textContent = String(summary.score ?? 0);
+    dom.statStealth.textContent = String(summary.stealthKills ?? 0);
+    dom.statParry.textContent = String(summary.parriesLanded ?? 0);
+    dom.statTime.textContent = `${summary.clearTime ?? 0}s`;
+
+    if (pendingNextMissionId !== null && pendingNextMissionId !== undefined) {
+      const nextMeta = missionCatalog[pendingNextMissionId];
+      dom.btnNextMission.classList.remove('hidden');
+      dom.btnNextMission.textContent = nextMeta
+        ? `▶ Next: ${nextMeta.code} (${nextMeta.name})`
+        : '▶ Next Mission';
+    } else {
+      dom.btnNextMission.classList.add('hidden');
+    }
+    dom.victoryModal.classList.remove('hidden');
+  } else {
+    dom.victoryModal.classList.add('hidden');
+  }
+}
+
 function switchMission(missionId) {
+  setVictoryOpen(false);
   const res = engine.loadMission(missionId);
   missionCatalog = res.catalog;
   activeMissionId = res.snapshot.missionId;
@@ -160,10 +224,16 @@ function processEngineEvents(events, snapshot) {
         renderer3d.spawnParticles(ev.x, ev.y, ev.z, ev.color, ev.count, ev.speed);
         break;
       case 'slash_arc':
-        renderer3d.spawnSlashArc(ev.x, ev.y, ev.facing, ev.ambush);
+        renderer3d.spawnSlashArc(ev.x, ev.y, ev.facing, ev.ambush, ev.combo || 1);
         break;
       case 'grapple':
         renderer3d.spawnGrappleLine(ev.fromX, ev.fromY, ev.toX, ev.toY);
+        break;
+      case 'camera_shake':
+        renderer3d.triggerCameraShake(ev.intensity, ev.duration);
+        break;
+      case 'hitstop':
+        hitstopTimer = Math.max(hitstopTimer, ev.duration || 0.05);
         break;
       case 'sfx':
         audio.play(ev.sound);
@@ -178,7 +248,7 @@ function processEngineEvents(events, snapshot) {
         renderMissionModal(snapshot.missionStatuses);
         const signed = engine.exportSave();
         if (signed) safeWriteSave(signed);
-        setTimeout(() => setModalOpen(true), 1750);
+        setTimeout(() => setVictoryOpen(true, ev), 1250);
         break;
       }
       default:
@@ -208,13 +278,15 @@ function updateHud(snapshot) {
 
   if (p.isShadowHidden) {
     dom.stealthBadge.className = 'stealth-badge hidden-active';
-    dom.stealthBadge.textContent = '👁️ SHADOW HIDDEN — UNDETECTABLE (3X CRIT)';
+    dom.stealthBadge.textContent = p.y > 1.5
+      ? '👁️ HIDDEN ON ROOFTOP — [S] DROP OR [J] 3× AMBUSH'
+      : '👁️ SHADOW HIDDEN — UNDETECTABLE (3× CRIT)';
   } else if (p.inShadowZone) {
     dom.stealthBadge.className = 'stealth-badge in-zone';
     dom.stealthBadge.textContent = '🌑 IN SHADOW COVER — PRESS [C] TO HIDE';
   } else {
     dom.stealthBadge.className = 'stealth-badge';
-    dom.stealthBadge.textContent = '☀️ EXPOSED — GRAPPLE [E] OR JUMP TO RAFTERS';
+    dom.stealthBadge.textContent = '☀️ EXPOSED — [Q] DODGE OR [E] GRAPPLE RAFTERS';
   }
 
   const b = snapshot.boss;
@@ -240,8 +312,18 @@ function applySnapshot(snapshot, dt) {
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
 
-  if (k === 'm' || e.key === 'Escape') {
-    setModalOpen(!modalOpen);
+  if (k === 'm') {
+    setMissionModalOpen(!missionModalOpen);
+    return;
+  }
+  if (k === 'b') {
+    setBriefingOpen(!briefingOpen);
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (briefingOpen) setBriefingOpen(false);
+    else if (victoryOpen) setVictoryOpen(false);
+    else setMissionModalOpen(!missionModalOpen);
     return;
   }
   if (k === 'v') {
@@ -249,10 +331,12 @@ window.addEventListener('keydown', (e) => {
     dom.btnAudio.textContent = muted ? '🔇 Muted' : '🔊 SFX';
     return;
   }
-  if (modalOpen) return;
+  if (isPaused()) return;
 
   if (!e.repeat) {
     if (k === 'w' || e.code === 'Space' || e.key === 'ArrowUp') queuedActions.jump = true;
+    if (k === 's' || e.key === 'ArrowDown') queuedActions.drop = true;
+    if (k === 'q') queuedActions.dodge = true;
     if (k === 'e') queuedActions.grapple = true;
     if (k === 'c' || e.key === 'Shift') queuedActions.shadow = true;
     if (k === 'j') queuedActions.slash = true;
@@ -272,31 +356,36 @@ window.addEventListener('blur', () => {
 });
 
 dom.canvas.addEventListener('mousedown', (e) => {
-  if (modalOpen) return;
+  if (isPaused()) return;
   if (e.button === 0) queuedActions.slash = true;
   if (e.button === 2) queuedActions.shuriken = true;
 });
 dom.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-dom.btnMissions.addEventListener('click', () => setModalOpen(!modalOpen));
-dom.btnCloseModal.addEventListener('click', () => setModalOpen(false));
+dom.btnMissions.addEventListener('click', () => setMissionModalOpen(!missionModalOpen));
+dom.btnCloseModal.addEventListener('click', () => setMissionModalOpen(false));
+dom.btnBriefing.addEventListener('click', () => setBriefingOpen(!briefingOpen));
+dom.btnCloseBriefing.addEventListener('click', () => setBriefingOpen(false));
 dom.btnAudio.addEventListener('click', () => {
   const muted = audio.toggleMute();
   dom.btnAudio.textContent = muted ? '🔇 Muted' : '🔊 SFX';
 });
 
-dom.sheetInput.addEventListener('change', async (e) => {
-  const file = e.target.files && e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  try {
-    const validatedImg = await validateAndDecodeImageUpload(file);
-    renderer3d.sliceCustomSpriteSheet(validatedImg);
-    showBanner('VALIDATED CUSTOM SPRITE SHEET LOADED!');
-  } catch (err) {
-    showBanner(err.message || 'INVALID IMAGE UPLOAD BLOCKED');
+dom.btnUnlockAll.addEventListener('click', () => {
+  const res = engine.unlockAllMissions();
+  missionCatalog = res.catalog;
+  if (res.signedSave) safeWriteSave(res.signedSave);
+  renderMissionModal(res.snapshot.missionStatuses);
+  showBanner('ALL 3 MISSIONS UNLOCKED!');
+});
+
+dom.btnNextMission.addEventListener('click', () => {
+  if (pendingNextMissionId !== null && pendingNextMissionId !== undefined) {
+    switchMission(pendingNextMissionId);
   }
 });
+dom.btnReplayMission.addEventListener('click', () => switchMission(activeMissionId));
+dom.btnVictoryMissions.addEventListener('click', () => setMissionModalOpen(true));
 
 // ---------------------------------------------------------------------------
 // Boot Sequence & 60 FPS Main Loop
@@ -307,11 +396,11 @@ async function boot() {
     dom.bootStatus.textContent = msg;
   };
 
-  updateBoot(0.12, 'Loading alpha-keyed 3D Shinobi sprites & stage backdrops...');
+  updateBoot(0.15, 'Assembling 3D Shinobi skeletal rigs & stage shaders...');
   const [, initData] = await Promise.all([
     renderer3d.preloadSprites(),
     engine.init({
-      initialMission: 1,
+      initialMission: 0,
       savedProgress: safeLoadSave(),
       onProgress: updateBoot,
     }),
@@ -321,10 +410,10 @@ async function boot() {
   activeMissionId = initData.snapshot.missionId;
 
   if (engine.mode === 'python-wasm') {
-    dom.enginePill.textContent = `🐍 PYTHON WASM ENGINE v${initData.version}`;
+    dom.enginePill.textContent = `🐍 PYTHON WASM v${initData.version} • PURE 3D`;
     dom.enginePill.classList.add('py-active');
   } else {
-    dom.enginePill.textContent = '⚡ OFFLINE ENGINE ACTIVE';
+    dom.enginePill.textContent = '⚡ PURE 3D ENGINE ACTIVE';
   }
 
   if (initData.signedSave) {
@@ -336,14 +425,20 @@ async function boot() {
   applySnapshot(initData.snapshot, 0.016);
 
   dom.bootOverlay.classList.add('fade-out');
-  setTimeout(() => dom.bootOverlay.classList.add('hidden'), 500);
+  setTimeout(() => dom.bootOverlay.classList.add('hidden'), 480);
 
   let lastTime = performance.now();
   function frameLoop(now) {
     requestAnimationFrame(frameLoop);
     const rawDt = (now - lastTime) / 1000;
     lastTime = now;
-    const dt = modalOpen ? 0 : Math.min(Math.max(0, rawDt), 0.05);
+
+    if (hitstopTimer > 0) {
+      hitstopTimer = Math.max(0, hitstopTimer - Math.min(rawDt, 0.05));
+      return;
+    }
+
+    const dt = isPaused() ? 0 : Math.min(Math.max(0, rawDt), 0.05);
 
     let moveDir = 0;
     if (heldKeys.has('a') || heldKeys.has('arrowleft')) moveDir -= 1;
@@ -353,6 +448,8 @@ async function boot() {
       dt,
       move_dir: moveDir,
       jump: queuedActions.jump,
+      drop: queuedActions.drop,
+      dodge: queuedActions.dodge,
       shadow: queuedActions.shadow,
       slash: queuedActions.slash,
       shuriken: queuedActions.shuriken,
@@ -361,6 +458,8 @@ async function boot() {
     };
 
     queuedActions.jump = false;
+    queuedActions.drop = false;
+    queuedActions.dodge = false;
     queuedActions.shadow = false;
     queuedActions.slash = false;
     queuedActions.shuriken = false;

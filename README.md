@@ -25,9 +25,10 @@ ninja_game/
 ├── css/
 │   └── styles.css            # Responsive HUD, splash screen & Choose Mission modal styles
 ├── js/
-│   ├── main.js               # Input controller, HUD updater & 60 FPS loop
+│   ├── main.js               # Input controller, HUD, victory modal & 60 FPS loop
 │   ├── py_bridge.js          # Pyodide WASM loader + JSON FFI bridge + offline fallback
-│   ├── renderer3d.js         # Three.js 3D stages, alpha-keyed billboards & VFX
+│   ├── character_rig.js      # Pure 3D articulated skeletal rigs & procedural animator
+│   ├── renderer3d.js         # Three.js 3D stages, weather, fire waves & combat VFX
 │   ├── audio.js              # Procedural Web Audio API combat & stealth synthesizer
 │   └── security.js           # Magic-byte upload validation, safe DOM & storage guards
 ├── src/python/
@@ -74,13 +75,16 @@ ninja_game/
 
 | Key / Input | Action |
 | :--- | :--- |
-| `A` / `D` or `←` / `→` | Move Left / Right |
-| `W` / `Space` / `↑` | Jump / Double Jump across rooftops & rafters |
-| `E` | Grapple zip onto overhead ceiling rafters / eaves |
-| `C` / `Shift` | Toggle **Shadow Hidden** (infinite cover inside dark shadow zones) |
-| `J` / `Left Click` | **Katana Slash** (**3× Critical Ambush Strike** from Shadow Hidden!) |
-| `K` / `Right Click` | Throw **Iron Star** (Shuriken, auto-recharges up to 5) |
-| `L` | **Blade Parry** (blocks damage, staggers enemies/boss & restores Shadow) |
+| `A` / `D` or `←` / `→` | Run Left / Right |
+| `W` / `Space` / `↑` | Jump & 360° Aerial Somersault Flip |
+| `S` / `↓` | Drop Down from elevated rooftops / ceiling rafters |
+| `Q` | **Shadow Dodge Roll** (i-frames to evade attacks & Boss Fire Waves) |
+| `E` | Grapple zip onto overhead ceiling rafters / pagoda eaves |
+| `C` / `Shift` | Toggle **Shadow Stealth** (low rooftop crouch & infinite shadow cover) |
+| `J` / `Left Click` | **3-Hit Katana Combo** (**3× Critical Ambush Strike** from Stealth!) |
+| `K` / `Right Click` | Throw 3D **Iron Star** (Shuriken, auto-recharges up to 5) |
+| `L` | **Blade Parry** (blocks damage, deflects fire waves & staggers attackers) |
+| `B` | Watch / Close **Mission Briefing** cinematic preview |
 | `M` / `Esc` | Open / Close **Choose Mission** screen |
 | `V` | Mute / Unmute synthesized sound effects |
 

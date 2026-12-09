@@ -110,6 +110,7 @@ class TestWebSecurityPatterns(unittest.TestCase):
 
         # Zero inline style="..." attributes so style-src 'self' passes cleanly
         self.assertIsNone(re.search(r"\bstyle\s*=", html, flags=re.IGNORECASE))
+        self.assertIn("media-src 'self'", html)
 
     def test_javascript_modules_free_of_dom_xss_sinks(self) -> None:
         js_dir = PROJECT_ROOT / "js"
@@ -135,6 +136,7 @@ class TestWebSecurityPatterns(unittest.TestCase):
             "assets/backgrounds/mission_01_bg.jpg",
             "assets/backgrounds/mission_02_bg.jpg",
             "assets/backgrounds/mission_03_bg.jpg",
+            "assets/media/shinobi_intro.mp4",
         ]
         for rel_path in expected_assets:
             path = PROJECT_ROOT / rel_path

@@ -22,9 +22,6 @@ MIN_FRAME_DT: float = 0.0
 VALID_MISSION_IDS: frozenset[int] = frozenset({0, 1, 2})
 VALID_STATUSES: frozenset[str] = frozenset({"COMPLETED", "ACTIVE", "LOCKED"})
 
-# Domain-separated integrity key for tamper-evident client save-state verification.
-# Note: Client-side storage has no secret enclave; HMAC here detects accidental
-# corruption, schema drift, and casual localStorage tampering/injection.
 _INTEGRITY_DOMAIN_KEY = b"shadow-blade-shinobi-save-v1-apache2"
 
 
@@ -35,6 +32,8 @@ class SanitizedInput:
     dt: float
     move_dir: int
     jump_pressed: bool
+    drop_pressed: bool
+    dodge_pressed: bool
     shadow_toggle: bool
     slash_pressed: bool
     shuriken_pressed: bool
@@ -66,6 +65,8 @@ def sanitize_frame_input(raw: Mapping[str, Any] | None) -> SanitizedInput:
             dt=0.0,
             move_dir=0,
             jump_pressed=False,
+            drop_pressed=False,
+            dodge_pressed=False,
             shadow_toggle=False,
             slash_pressed=False,
             shuriken_pressed=False,
@@ -89,6 +90,8 @@ def sanitize_frame_input(raw: Mapping[str, Any] | None) -> SanitizedInput:
         dt=dt,
         move_dir=move_dir,
         jump_pressed=bool(raw.get("jump", False)),
+        drop_pressed=bool(raw.get("drop", False)),
+        dodge_pressed=bool(raw.get("dodge", False)),
         shadow_toggle=bool(raw.get("shadow", False)),
         slash_pressed=bool(raw.get("slash", False)),
         shuriken_pressed=bool(raw.get("shuriken", False)),
@@ -97,7 +100,7 @@ def sanitize_frame_input(raw: Mapping[str, Any] | None) -> SanitizedInput:
     )
 
 
-def validate_mission_id(raw_id: Any, fallback: int = 1) -> int:
+def validate_mission_id(raw_id: Any, fallback: int = 0) -> int:
     """Ensure mission index is an integer within VALID_MISSION_IDS."""
     if isinstance(raw_id, bool):
         return fallback
@@ -147,7 +150,6 @@ def verify_progress_payload(raw_json: str | None) -> dict[str, Any] | None:
     if not isinstance(payload, dict) or not isinstance(sig, str) or len(sig) != 64:
         return None
 
-    # Allowlist exact expected keys to block prototype-pollution style extra fields
     if set(payload.keys()) != {"version", "statuses", "high_score"}:
         return None
     if payload.get("version") != 1:
