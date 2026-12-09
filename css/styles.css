@@ -1,0 +1,654 @@
+/*
+ * Copyright 2026 HemalTharakaeEranga
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+body {
+  background: #06090f;
+  color: #f1efe9;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Boot Splash Screen */
+.boot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(180deg, rgba(6, 9, 15, 0.72), rgba(6, 9, 15, 0.94)),
+    url('../assets/backgrounds/hero_splash.jpg') center / cover no-repeat;
+  transition: opacity 0.45s ease;
+}
+
+.boot-overlay.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-card {
+  width: min(460px, 90vw);
+  background: rgba(9, 13, 22, 0.88);
+  border: 1px solid rgba(212, 175, 55, 0.65);
+  border-radius: 10px;
+  padding: 28px 26px;
+  text-align: center;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+}
+
+.boot-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #38bdf8;
+  margin-bottom: 8px;
+}
+
+.boot-title {
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 5px;
+  color: #fef08a;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.9);
+}
+
+.boot-subtitle {
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: #cbd5e1;
+  margin-top: 4px;
+  margin-bottom: 20px;
+}
+
+.boot-track {
+  width: 100%;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.boot-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #ca8a04, #fde047, #38bdf8);
+  transform-origin: left center;
+  transform: scaleX(0.15);
+  transition: transform 0.25s ease;
+}
+
+.boot-status {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #94a3b8;
+  letter-spacing: 0.6px;
+}
+
+/* Top HUD */
+#hud-top {
+  position: fixed;
+  top: 14px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.panel {
+  background: rgba(10, 14, 22, 0.84);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 7px;
+  padding: 10px 14px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+}
+
+.hud-mission {
+  text-align: center;
+  max-width: 480px;
+}
+
+.engine-row {
+  margin-bottom: 4px;
+}
+
+.engine-pill {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(14, 116, 144, 0.3);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.engine-pill.py-active {
+  background: rgba(21, 128, 61, 0.28);
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.55);
+}
+
+.mission-title {
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #fde047;
+  font-size: 14px;
+}
+
+.mission-obj {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-top: 4px;
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.bar-label {
+  width: 62px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #d4af37;
+}
+
+.bar-track {
+  width: 175px;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.bar-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(1);
+  transition: transform 0.12s ease;
+}
+
+.hp-fill {
+  background: linear-gradient(90deg, #8b0000, #ef4444, #f87171);
+}
+
+.shadow-fill {
+  background: linear-gradient(90deg, #3a0ca3, #7209b7, #4cc9f0);
+}
+
+.bar-num {
+  width: 28px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.ammo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.ammo-pips {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+}
+
+.ammo-pip {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: rgba(148, 163, 184, 0.22);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  transition: all 0.15s ease;
+}
+
+.ammo-pip.filled {
+  background: #e2e8f0;
+  border-color: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.65);
+}
+
+.score-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #fde047;
+}
+
+.stealth-badge {
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+  text-align: center;
+  text-transform: uppercase;
+  background: rgba(30, 40, 55, 0.72);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  transition: all 0.2s ease;
+}
+
+.stealth-badge.in-zone {
+  background: rgba(49, 16, 82, 0.86);
+  color: #d8b4fe;
+  border-color: #a855f7;
+}
+
+.stealth-badge.hidden-active {
+  background: rgba(88, 28, 135, 0.95);
+  color: #f3e8ff;
+  border-color: #e879f9;
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.75);
+}
+
+.top-actions {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.btn {
+  background: rgba(15, 20, 32, 0.92);
+  color: #f8fafc;
+  border: 1px solid #d4af37;
+  padding: 8px 13px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: #d4af37;
+  color: #090d16;
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  border-color: #475569;
+}
+
+.btn-gold {
+  background: rgba(212, 175, 55, 0.22);
+  padding: 10px 20px;
+}
+
+/* Boss Health Bar */
+.boss-hud {
+  position: fixed;
+  bottom: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 500px;
+  max-width: 90vw;
+  text-align: center;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.boss-name {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 2.2px;
+  color: #fb923c;
+  text-shadow: 0 2px 8px #000;
+  margin-bottom: 5px;
+}
+
+.boss-track {
+  width: 100%;
+  height: 14px;
+  background: rgba(0, 0, 0, 0.78);
+  border: 1px solid #f97316;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.boss-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #9a3412, #ea580c, #facc15);
+  transform-origin: left center;
+  transform: scaleX(1);
+  transition: transform 0.12s ease;
+}
+
+/* Center Notification Banner */
+.banner {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #fef08a;
+  text-shadow: 0 4px 22px rgba(0, 0, 0, 0.96);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  z-index: 15;
+  text-align: center;
+}
+
+.banner.visible {
+  opacity: 1;
+}
+
+/* Bottom Controls Legend */
+.controls-bar {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  z-index: 10;
+  pointer-events: none;
+  max-width: 97vw;
+}
+
+.key-hint span {
+  background: rgba(212, 175, 55, 0.2);
+  border: 1px solid rgba(212, 175, 55, 0.65);
+  color: #fde047;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+/* Modals (Choose Mission, Victory Summary, Cinematic Briefing) */
+.mission-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 15, 0.9);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.modal-header {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.modal-header h1 {
+  font-size: 28px;
+  letter-spacing: 5px;
+  color: #f8fafc;
+  text-transform: uppercase;
+  border-bottom: 2px solid #d4af37;
+  padding-bottom: 8px;
+}
+
+.high-score-label {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #fde047;
+}
+
+.mission-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 295px));
+  justify-content: center;
+  gap: 20px;
+  max-width: 960px;
+  width: 100%;
+}
+
+.mission-card {
+  background: linear-gradient(180deg, rgba(19, 25, 39, 0.96), rgba(9, 13, 21, 0.99));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mission-card.active {
+  border-color: #d4af37;
+  box-shadow: 0 0 26px rgba(212, 175, 55, 0.28);
+}
+
+.mission-card.completed {
+  border-color: #22c55e;
+}
+
+.mission-card.locked {
+  opacity: 0.58;
+  filter: grayscale(0.75);
+}
+
+.mission-card:not(.locked):hover {
+  transform: translateY(-5px);
+}
+
+.card-art-wrap {
+  position: relative;
+  width: 100%;
+  height: 195px;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.card-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.status-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 4px;
+  letter-spacing: 1px;
+  backdrop-filter: blur(4px);
+}
+
+.status-pill.completed {
+  background: rgba(20, 83, 45, 0.85);
+  color: #4ade80;
+  border: 1px solid #22c55e;
+}
+
+.status-pill.active {
+  background: rgba(113, 63, 18, 0.88);
+  color: #fde047;
+  border: 1px solid #d4af37;
+}
+
+.status-pill.locked {
+  background: rgba(30, 41, 59, 0.88);
+  color: #94a3b8;
+  border: 1px solid #64748b;
+}
+
+.card-body {
+  padding: 15px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.mission-card h3 {
+  font-size: 16px;
+  color: #f8fafc;
+  margin-bottom: 6px;
+  letter-spacing: 0.6px;
+}
+
+.mission-card p {
+  font-size: 12.5px;
+  color: #94a3b8;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.modal-actions {
+  margin-top: 20px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Victory Summary Card */
+.victory-card {
+  width: min(500px, 92vw);
+  background: linear-gradient(180deg, rgba(18, 24, 38, 0.96), rgba(9, 13, 21, 0.98));
+  border: 1px solid #d4af37;
+  border-radius: 10px;
+  padding: 28px 26px;
+  text-align: center;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.9);
+}
+
+.victory-title {
+  font-size: 24px;
+  letter-spacing: 3px;
+  color: #fef08a;
+  margin-bottom: 12px;
+}
+
+.victory-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  font-size: 42px;
+  font-weight: 900;
+  color: #fef08a;
+  border: 3px solid #d4af37;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.28), rgba(10, 14, 22, 0.9));
+  box-shadow: 0 0 28px rgba(212, 175, 55, 0.5);
+  margin-bottom: 18px;
+}
+
+.victory-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.stat-box {
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #94a3b8;
+}
+
+.stat-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+/* Mission Briefing Video Modal */
+.briefing-card {
+  width: min(760px, 94vw);
+  background: rgba(10, 14, 22, 0.96);
+  border: 1px solid #d4af37;
+  border-radius: 10px;
+  padding: 20px 22px 22px;
+  text-align: center;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.92);
+}
+
+.briefing-video {
+  width: 100%;
+  max-height: 58vh;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: #000;
+  display: block;
+}
